@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CryptoVault — Exchange USDT/Solana from Miners</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #0a0012;
+            background-image:
+                radial-gradient(ellipse at 20% 0%, rgba(120, 0, 180, 0.15) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 20%, rgba(180, 0, 160, 0.1) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 80%, rgba(80, 0, 200, 0.08) 0%, transparent 50%);
+            background-attachment: fixed;
+            color: #ffffff;
+            overflow-x: hidden;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0a0012; }
+        ::-webkit-scrollbar-thumb { background: #7c3aed; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a855f7; }
+        ::selection { background: rgba(168, 85, 247, 0.4); color: #fff; }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #c026d3 0%, #a855f7 40%, #6366f1 70%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* ===== BG ORBS ===== */
+        .bg-orbs { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: hidden; }
+        .orb { position: absolute; border-radius: 50%; filter: blur(100px); animation: orbFloat 25s ease-in-out infinite; }
+        .orb-1 { width: 500px; height: 500px; background: rgba(147, 51, 234, 0.2); top: -150px; right: -100px; }
+        .orb-2 { width: 400px; height: 400px; background: rgba(192, 38, 211, 0.15); bottom: 10%; left: -100px; animation-delay: -8s; }
+        .orb-3 { width: 350px; height: 350px; background: rgba(59, 130, 246, 0.1); top: 40%; right: 5%; animation-delay: -16s; }
+        @keyframes orbFloat { 0%, 100% { transform: translate(0,0) scale(1); } 33% { transform: translate(40px,-30px) scale(1.05); } 66% { transform: translate(-30px,40px) scale(0.95); } }
+
+        .stars-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+        .cursor-glow { position: fixed; width: 350px; height: 350px; border-radius: 50%; background: radial-gradient(circle, rgba(168,85,247,0.07), transparent 70%); pointer-events: none; z-index: 1; transform: translate(-50%,-50%); display: none; }
+        @media (hover: hover) { .cursor-glow { display: block; } }
+
+        /* ===== TICKER ===== */
+        .ticker { background: rgba(10,0,18,0.9); border-bottom: 1px solid rgba(255,255,255,0.06); padding: 12px 0; overflow: hidden; position: relative; z-index: 100; }
+        .ticker-track { display: flex; animation: tickerScroll 40s linear infinite; width: max-content; }
+        .ticker:hover .ticker-track { animation-play-state: paused; }
+        .ticker-item { display: flex; align-items: center; gap: 8px; padding: 0 28px; font-size: 13px; font-weight: 500; white-space: nowrap; color: #94a3b8; }
+        .ticker-item .name { font-weight: 700; color: #e2e8f0; }
+        .ticker-item .price { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .ticker-item .change { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+        .ticker-item .change.up { color: #22c55e; background: rgba(34,197,94,0.12); }
+        .ticker-item .change.down { color: #ef4444; background: rgba(239,68,68,0.12); }
+        .ticker-item .loading-shimmer { width: 60px; height: 14px; background: linear-gradient(90deg, rgba(255,255,255,0.03), rgba(255,255,255,0.08), rgba(255,255,255,0.03)); background-size: 200% 100%; border-radius: 4px; animation: shimmer 1.5s infinite; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        @keyframes tickerScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+
+        /* ===== HEADER ===== */
+        .header { position: sticky; top: 0; z-index: 1000; background: rgba(10,0,18,0.85); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-bottom: 1px solid rgba(255,255,255,0.06); transition: all 0.3s ease; }
+        .header.scrolled { background: rgba(10,0,18,0.95); box-shadow: 0 4px 30px rgba(0,0,0,0.4); }
+        .header-inner { max-width: 1280px; margin: 0 auto; padding: 0 24px; height: 72px; display: flex; align-items: center; justify-content: space-between; }
+        .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+        .logo-icon { width: 42px; height: 42px; background: linear-gradient(135deg, #9333ea, #c026d3); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; box-shadow: 0 0 25px rgba(147,51,234,0.5); position: relative; }
+        .logo-icon::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255,255,255,0.25), transparent); border-radius: 12px; }
+        .logo-name { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; background: linear-gradient(135deg, #c084fc, #e879f9, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .nav { display: flex; align-items: center; gap: 32px; }
+        .nav-links { display: flex; list-style: none; gap: 4px; }
+        .nav-links a { text-decoration: none; color: #94a3b8; font-size: 14px; font-weight: 500; padding: 8px 16px; border-radius: 10px; transition: all 0.3s ease; }
+        .nav-links a:hover { color: #e2e8f0; background: rgba(255,255,255,0.05); }
+        .nav-links a.active { color: #d946ef; }
+
+        /* ===== BUTTONS ===== */
+        .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 24px; border-radius: 12px; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; border: none; transition: all 0.3s ease; font-family: 'Inter', sans-serif; white-space: nowrap; }
+        .btn-primary { background: linear-gradient(135deg, #9333ea, #c026d3); color: #fff; box-shadow: 0 4px 20px rgba(147,51,234,0.35); }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 35px rgba(147,51,234,0.5); filter: brightness(1.1); }
+        .btn-outline { background: rgba(255,255,255,0.03); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12); }
+        .btn-outline:hover { border-color: rgba(168,85,247,0.5); background: rgba(168,85,247,0.08); transform: translateY(-2px); }
+        .btn-lg { padding: 14px 36px; font-size: 16px; border-radius: 14px; }
+
+        /* ===== BURGER ===== */
+        .burger { display: none; flex-direction: column; gap: 5px; cursor: pointer; padding: 5px; z-index: 1001; background: none; border: none; }
+        .burger span { width: 24px; height: 2px; background: #e2e8f0; border-radius: 2px; transition: all 0.3s ease; }
+        .burger.active span:nth-child(1) { transform: rotate(45deg) translate(5px,5px); }
+        .burger.active span:nth-child(2) { opacity: 0; }
+        .burger.active span:nth-child(3) { transform: rotate(-45deg) translate(5px,-5px); }
+
+        .mobile-menu { display: none; position: fixed; inset: 0; background: rgba(10,0,18,0.98); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); z-index: 999; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+        .mobile-menu.active { display: flex; }
+        .mobile-menu a { text-decoration: none; color: #e2e8f0; font-size: 22px; font-weight: 600; padding: 12px 24px; transition: all 0.3s ease; }
+        .mobile-menu a:hover { color: #d946ef; }
+
+        /* ===== HERO ===== */
+        .hero { position: relative; z-index: 10; padding: 80px 24px 60px; text-align: center; max-width: 920px; margin: 0 auto; }
+        .hero-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 20px; background: rgba(147,51,234,0.15); border: 1px solid rgba(147,51,234,0.3); border-radius: 50px; font-size: 13px; font-weight: 600; color: #c084fc; margin-bottom: 32px; animation: fadeInDown 0.8s ease-out; }
+        .pulse-dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; animation: pulse 2s ease-in-out infinite; box-shadow: 0 0 8px rgba(34,197,94,0.5); }
+        @keyframes pulse { 0%, 100% { opacity: 1; box-shadow: 0 0 8px rgba(34,197,94,0.5); } 50% { opacity: 0.5; box-shadow: 0 0 16px rgba(34,197,94,0.8); } }
+        .hero h1 { font-size: clamp(34px,5.5vw,62px); font-weight: 900; line-height: 1.1; margin-bottom: 24px; letter-spacing: -1.5px; color: #fff; animation: fadeInUp 0.8s ease-out 0.2s both; }
+        .hero-subtitle { font-size: clamp(15px,2vw,19px); color: #94a3b8; max-width: 600px; margin: 0 auto 40px; line-height: 1.7; animation: fadeInUp 0.8s ease-out 0.4s both; }
+        .hero-status { display: inline-flex; align-items: center; gap: 16px; background: rgba(25,15,45,0.7); border: 1px solid rgba(34,197,94,0.2); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-radius: 18px; padding: 22px 36px; margin-bottom: 24px; animation: fadeInUp 0.8s ease-out 0.6s both; box-shadow: 0 0 40px rgba(34,197,94,0.08); }
+        .status-icon-wrap { width: 50px; height: 50px; background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.2); border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #22c55e; font-size: 22px; }
+        .status-text { text-align: left; }
+        .status-label { font-size: 12px; color: #64748b; font-weight: 500; text-transform: uppercase; letter-spacing: 1px; }
+        .status-value { font-size: 26px; font-weight: 800; color: #4ade80; text-shadow: 0 0 30px rgba(34,197,94,0.3); }
+        .hero-warning { display: flex; align-items: center; gap: 12px; max-width: 580px; margin: 0 auto 40px; padding: 14px 20px; background: rgba(245,158,11,0.06); border: 1px solid rgba(245,158,11,0.15); border-radius: 14px; font-size: 13px; color: #fbbf24; animation: fadeInUp 0.8s ease-out 0.8s both; }
+        .hero-warning i { font-size: 18px; flex-shrink: 0; }
+        .hero-warning strong { color: #fde68a; }
+        .hero-buttons { display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; animation: fadeInUp 0.8s ease-out 1s both; }
+        .trust-row { display: flex; align-items: center; justify-content: center; gap: 28px; flex-wrap: wrap; margin-top: 48px; animation: fadeInUp 0.8s ease-out 1.2s both; }
+        .trust-badge { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #64748b; font-weight: 500; }
+        .trust-badge i { color: #22c55e; font-size: 14px; }
+
+        .hero-particles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+        .particle { position: absolute; border-radius: 50%; animation: particleFloat linear infinite; }
+        @keyframes particleFloat { 0% { transform: translateY(0) translateX(0); opacity: 0; } 10% { opacity: 0.8; } 90% { opacity: 0.8; } 100% { transform: translateY(-500px) translateX(80px); opacity: 0; } }
+
+        /* ===== SECTIONS ===== */
+        .section { position: relative; z-index: 10; padding: 80px 24px; max-width: 1280px; margin: 0 auto; }
+        .section-header { text-align: center; margin-bottom: 56px; }
+        .section-tag { display: inline-flex; align-items: center; gap: 6px; padding: 6px 16px; background: rgba(147,51,234,0.1); border: 1px solid rgba(147,51,234,0.2); border-radius: 50px; font-size: 11px; font-weight: 700; color: #c084fc; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 16px; }
+        .section-title { font-size: clamp(26px,4vw,42px); font-weight: 800; letter-spacing: -1px; margin-bottom: 14px; color: #fff; }
+        .section-subtitle { font-size: 16px; color: #94a3b8; max-width: 500px; margin: 0 auto; }
+        .section-divider { width: 100%; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent); max-width: 1280px; margin: 0 auto; }
+
+        /* ===== STATS ===== */
+        .stats-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 20px; }
+        .stat-card { background: rgba(25,15,45,0.5); border: 1px solid rgba(255,255,255,0.07); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 20px; padding: 32px 20px; text-align: center; transition: all 0.4s ease; position: relative; overflow: hidden; }
+        .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #9333ea, #c026d3, #ec4899); opacity: 0; transition: all 0.4s ease; }
+        .stat-card:hover { transform: translateY(-8px); border-color: rgba(147,51,234,0.3); box-shadow: 0 20px 50px rgba(0,0,0,0.3), 0 0 30px rgba(147,51,234,0.1); }
+        .stat-card:hover::before { opacity: 1; }
+        .stat-icon { width: 56px; height: 56px; margin: 0 auto 16px; background: rgba(147,51,234,0.12); border: 1px solid rgba(147,51,234,0.15); border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #c084fc; }
+        .stat-value { font-size: 30px; font-weight: 800; margin-bottom: 4px; color: #d946ef; }
+        .stat-label { font-size: 13px; color: #94a3b8; font-weight: 500; }
+
+        /* ===== FEATURES ===== */
+        .features-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 24px; }
+        .feature-card { background: rgba(25,15,45,0.5); border: 1px solid rgba(255,255,255,0.07); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 24px; padding: 36px 28px; transition: all 0.4s ease; position: relative; overflow: hidden; }
+        .feature-card::after { content: ''; position: absolute; top: -80px; right: -80px; width: 200px; height: 200px; border-radius: 50%; opacity: 0; transition: all 0.5s ease; }
+        .feature-card:nth-child(1)::after { background: rgba(147,51,234,0.08); }
+        .feature-card:nth-child(2)::after { background: rgba(59,130,246,0.08); }
+        .feature-card:nth-child(3)::after { background: rgba(34,197,94,0.08); }
+        .feature-card:nth-child(4)::after { background: rgba(245,158,11,0.08); }
+        .feature-card:hover { transform: translateY(-6px); border-color: rgba(168,85,247,0.25); background: rgba(30,18,55,0.7); box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .feature-card:hover::after { opacity: 1; transform: scale(2); }
+        .feature-icon { width: 60px; height: 60px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 20px; position: relative; z-index: 1; }
+        .icon-purple { background: rgba(147,51,234,0.15); color: #c084fc; border: 1px solid rgba(147,51,234,0.2); }
+        .icon-blue { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.2); }
+        .icon-green { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.2); }
+        .icon-orange { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.2); }
+        .feature-card h3 { font-size: 19px; font-weight: 700; margin-bottom: 10px; color: #f1f5f9; position: relative; z-index: 1; }
+        .feature-card p { font-size: 14px; color: #94a3b8; line-height: 1.7; position: relative; z-index: 1; }
+        .feature-badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.2); border-radius: 50px; font-size: 11px; font-weight: 700; color: #4ade80; margin-top: 16px; position: relative; z-index: 1; }
+
+        /* ===== STEPS ===== */
+        .steps-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 32px; position: relative; }
+        .steps-line { position: absolute; top: 40px; left: 16.66%; right: 16.66%; height: 2px; background: linear-gradient(90deg, transparent, rgba(147,51,234,0.3), rgba(59,130,246,0.3), transparent); }
+        .step-card { text-align: center; position: relative; z-index: 2; }
+        .step-num { width: 56px; height: 56px; margin: 0 auto 20px; background: linear-gradient(135deg, #7c3aed, #c026d3); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #fff; box-shadow: 0 0 30px rgba(124,58,237,0.4); }
+        .step-card h3 { font-size: 18px; font-weight: 700; margin-bottom: 8px; color: #f1f5f9; }
+        .step-card p { font-size: 14px; color: #94a3b8; line-height: 1.6; }
+
+        /* ===== EXCHANGE ===== */
+        .exchange-section { position: relative; }
+        .exchange-widget { max-width: 480px; margin: 0 auto; background: rgba(20,10,40,0.7); border: 1px solid rgba(255,255,255,0.08); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-radius: 28px; padding: 32px; position: relative; }
+        .exchange-widget::before { content: ''; position: absolute; inset: -1px; border-radius: 28px; background: linear-gradient(135deg, rgba(147,51,234,0.2), transparent 50%, rgba(59,130,246,0.15)); z-index: -1; }
+        .exchange-widget h3 { font-size: 18px; font-weight: 700; margin-bottom: 24px; text-align: center; color: #f1f5f9; }
+        .exchange-label { display: flex; justify-content: space-between; font-size: 12px; color: #64748b; margin-bottom: 8px; font-weight: 500; }
+        .exchange-field { display: flex; background: rgba(10,0,20,0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; overflow: hidden; transition: all 0.3s ease; margin-bottom: 12px; }
+        .exchange-field:focus-within { border-color: rgba(147,51,234,0.4); box-shadow: 0 0 20px rgba(147,51,234,0.1); }
+        .exchange-field input { flex: 1; padding: 16px 18px; background: transparent; border: none; color: #fff; font-size: 18px; font-weight: 700; font-family: 'Inter', sans-serif; outline: none; min-width: 0; }
+        .exchange-field input::placeholder { color: #475569; }
+        .exchange-currency-tag { display: flex; align-items: center; gap: 6px; padding: 12px 16px; background: rgba(255,255,255,0.03); border-left: 1px solid rgba(255,255,255,0.06); font-size: 14px; font-weight: 700; color: #e2e8f0; white-space: nowrap; }
+        .swap-row { display: flex; justify-content: center; margin: 4px 0 8px; }
+        .swap-btn { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #7c3aed, #c026d3); border: none; color: #fff; font-size: 16px; cursor: pointer; transition: all 0.4s ease; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 15px rgba(124,58,237,0.3); }
+        .swap-btn:hover { transform: rotate(180deg); box-shadow: 0 4px 25px rgba(124,58,237,0.5); }
+        .rate-row { display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.06); margin-top: 8px; font-size: 13px; color: #64748b; }
+        .rate-row span:last-child { color: #e2e8f0; font-weight: 600; }
+        .rate-row .green { color: #4ade80; }
+        .rate-live { display: inline-flex; align-items: center; gap: 4px; }
+        .dot-live { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; animation: pulse 2s infinite; }
+
+        /* ===== NEWS ===== */
+        .news-tabs { display: flex; justify-content: center; gap: 8px; margin-bottom: 40px; flex-wrap: wrap; }
+        .news-tab { padding: 8px 20px; border-radius: 10px; font-size: 14px; font-weight: 600; color: #94a3b8; background: transparent; border: 1px solid transparent; cursor: pointer; transition: all 0.3s ease; font-family: 'Inter', sans-serif; }
+        .news-tab:hover { color: #e2e8f0; background: rgba(255,255,255,0.04); }
+        .news-tab.active { color: #e9d5ff; background: rgba(147,51,234,0.15); border-color: rgba(147,51,234,0.3); }
+        .news-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 24px; }
+        .news-card { background: rgba(25,15,45,0.5); border: 1px solid rgba(255,255,255,0.07); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 20px; overflow: hidden; transition: all 0.4s ease; cursor: pointer; text-decoration: none; }
+        .news-card:hover { transform: translateY(-6px); border-color: rgba(255,255,255,0.12); box-shadow: 0 16px 50px rgba(0,0,0,0.3); }
+        .news-img { height: 170px; display: flex; align-items: center; justify-content: center; position: relative; }
+        .news-img.bg-market { background: linear-gradient(135deg, #1a0b2e, #2d1054); }
+        .news-img.bg-mining { background: linear-gradient(135deg, #0b1e0e, #14331a); }
+        .news-img.bg-defi { background: linear-gradient(135deg, #1e170b, #332814); }
+        .news-img i { font-size: 44px; opacity: 0.2; color: #fff; }
+        .news-img::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 60px; background: linear-gradient(to bottom, transparent, rgba(25,15,45,0.8)); }
+        .news-body { padding: 22px; }
+        .news-tag { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 12px; }
+        .tag-market { background: rgba(59,130,246,0.15); color: #60a5fa; }
+        .tag-mining { background: rgba(34,197,94,0.15); color: #4ade80; }
+        .tag-defi { background: rgba(245,158,11,0.15); color: #fbbf24; }
+        .news-card h3 { font-size: 16px; font-weight: 700; margin-bottom: 12px; line-height: 1.4; color: #f1f5f9; }
+        .news-meta { display: flex; align-items: center; gap: 14px; font-size: 12px; color: #64748b; }
+
+        /* ===== FAQ ===== */
+        .faq-list { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+        .faq-item { background: rgba(25,15,45,0.5); border: 1px solid rgba(255,255,255,0.07); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 16px; overflow: hidden; transition: all 0.3s ease; }
+        .faq-item:hover { border-color: rgba(255,255,255,0.1); }
+        .faq-item.active { border-color: rgba(147,51,234,0.3); box-shadow: 0 0 25px rgba(147,51,234,0.08); }
+        .faq-q { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; cursor: pointer; gap: 16px; user-select: none; }
+        .faq-q h3 { font-size: 15px; font-weight: 600; color: #e2e8f0; flex: 1; }
+        .faq-toggle-icon { width: 32px; height: 32px; border-radius: 8px; background: rgba(147,51,234,0.1); display: flex; align-items: center; justify-content: center; color: #c084fc; font-size: 14px; transition: all 0.3s ease; flex-shrink: 0; }
+        .faq-item.active .faq-toggle-icon { background: linear-gradient(135deg, #7c3aed, #c026d3); color: #fff; transform: rotate(45deg); }
+        .faq-a { max-height: 0; overflow: hidden; transition: max-height 0.4s ease; }
+        .faq-a-inner { padding: 0 24px 20px; font-size: 14px; color: #94a3b8; line-height: 1.7; }
+
+        /* ===== CTA ===== */
+        .cta-section { position: relative; z-index: 10; padding: 80px 24px; text-align: center; }
+        .cta-box { max-width: 680px; margin: 0 auto; background: rgba(25,15,45,0.6); border: 1px solid rgba(255,255,255,0.08); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-radius: 32px; padding: 56px 40px; position: relative; overflow: hidden; }
+        .cta-box::before { content: ''; position: absolute; inset: -1px; border-radius: 32px; background: linear-gradient(135deg, rgba(147,51,234,0.25), transparent 40%, transparent 60%, rgba(59,130,246,0.2)); z-index: -1; }
+        .cta-box::after { content: ''; position: absolute; top: -80px; left: 50%; transform: translateX(-50%); width: 350px; height: 350px; background: radial-gradient(circle, rgba(147,51,234,0.1), transparent 70%); pointer-events: none; }
+        .cta-box h2 { font-size: clamp(24px,4vw,34px); font-weight: 800; margin-bottom: 14px; color: #fff; }
+        .cta-box p { font-size: 15px; color: #94a3b8; margin-bottom: 32px; max-width: 480px; margin-left: auto; margin-right: auto; line-height: 1.6; }
+        .cta-buttons { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+        .partners-section { margin-top: 56px; }
+        .partners-label { text-align: center; font-size: 11px; color: #475569; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 2px; font-weight: 700; }
+        .partners-row { display: flex; align-items: center; justify-content: center; gap: 36px; flex-wrap: wrap; }
+        .partner-logo { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; color: #475569; transition: all 0.3s ease; text-decoration: none; }
+        .partner-logo:hover { color: #94a3b8; }
+        .partner-logo i { font-size: 20px; }
+
+        /* ===== FOOTER ===== */
+        .footer { position: relative; z-index: 10; border-top: 1px solid rgba(255,255,255,0.06); padding: 36px 24px; }
+        .footer-inner { max-width: 1280px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; }
+        .footer-left { display: flex; align-items: center; gap: 20px; }
+        .footer-copy { font-size: 12px; color: #475569; }
+        .footer-links { display: flex; gap: 20px; }
+        .footer-links a { color: #64748b; font-size: 12px; text-decoration: none; transition: all 0.3s ease; }
+        .footer-links a:hover { color: #c084fc; }
+        .footer-socials { display: flex; gap: 10px; }
+        .social-link { width: 38px; height: 38px; border-radius: 10px; background: rgba(25,15,45,0.5); border: 1px solid rgba(255,255,255,0.07); display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 15px; text-decoration: none; transition: all 0.3s ease; }
+        .social-link:hover { border-color: rgba(147,51,234,0.4); color: #c084fc; transform: translateY(-2px); box-shadow: 0 0 15px rgba(147,51,234,0.15); }
+
+        /* ===== BACK TO TOP ===== */
+        .back-to-top { position: fixed; bottom: 28px; right: 28px; width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, #7c3aed, #c026d3); border: none; color: #fff; font-size: 16px; cursor: pointer; z-index: 1000; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transform: translateY(20px); transition: all 0.3s ease; box-shadow: 0 4px 20px rgba(124,58,237,0.4); }
+        .back-to-top.visible { opacity: 1; visibility: visible; transform: translateY(0); }
+        .back-to-top:hover { transform: translateY(-3px); box-shadow: 0 8px 30px rgba(124,58,237,0.6); }
+
+        /* ===== LOADER ===== */
+        .page-loader { position: fixed; inset: 0; background: #0a0012; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 10000; transition: opacity 0.5s, visibility 0.5s; }
+        .page-loader.hidden { opacity: 0; visibility: hidden; }
+        .loader-ring { width: 48px; height: 48px; border: 3px solid rgba(147,51,234,0.15); border-top-color: #c084fc; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        .loader-text { font-size: 12px; color: #64748b; font-weight: 500; letter-spacing: 2px; text-transform: uppercase; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeInDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+        .reveal { opacity: 0; transform: translateY(40px); transition: opacity 0.7s ease-out, transform 0.7s ease-out; }
+        .reveal.visible { opacity: 1; transform: translateY(0); }
+
+        /* =========================================== */
+        /*  SUPPORT CHAT WIDGET                        */
+        /* =========================================== */
+        .chat-fab {
+            position: fixed;
+            bottom: 28px;
+            right: 88px;
+            width: 56px;
+            height: 56px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, #9333ea, #c026d3);
+            border: none;
+            color: #fff;
+            font-size: 22px;
+            cursor: pointer;
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 25px rgba(147, 51, 234, 0.5);
+            transition: all 0.3s ease;
+            animation: fabPulse 3s ease-in-out infinite;
+        }
+
+        .chat-fab:hover {
+            transform: scale(1.08);
+            box-shadow: 0 8px 40px rgba(147, 51, 234, 0.6);
+        }
+
+        .chat-fab.active {
+            border-radius: 14px;
+            animation: none;
+        }
+
+        .chat-fab .fab-icon { transition: all 0.3s ease; }
+        .chat-fab.active .fab-icon { transform: rotate(90deg); }
+
+        @keyframes fabPulse {
+            0%, 100% { box-shadow: 0 4px 25px rgba(147,51,234,0.5); }
+            50% { box-shadow: 0 4px 35px rgba(147,51,234,0.7), 0 0 60px rgba(147,51,234,0.15); }
+        }
+
+        .chat-badge {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            width: 20px;
+            height: 20px;
+            background: #ef4444;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 800;
+            color: #fff;
+            border: 2px solid #0a0012;
+            animation: badgeBounce 2s ease-in-out infinite;
+        }
+
+        .chat-badge.hidden { display: none; }
+
+        @keyframes badgeBounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+
+        /* Chat Window */
+        .chat-window {
+            position: fixed;
+            bottom: 96px;
+            right: 28px;
+            width: 380px;
+            max-height: 560px;
+            background: rgba(15, 8, 30, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            -webkit-backdrop-filter: blur(30px);
+            backdrop-filter: blur(30px);
+            border-radius: 24px;
+            z-index: 2001;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 20px 80px rgba(0, 0, 0, 0.6), 0 0 40px rgba(147, 51, 234, 0.1);
+            transform: translateY(20px) scale(0.95);
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .chat-window.open {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+            visibility: visible;
+        }
+
+        /* Chat Header */
+        .chat-header {
+            padding: 20px 20px 16px;
+            background: linear-gradient(135deg, rgba(147,51,234,0.2), rgba(192,38,211,0.15));
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .chat-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #9333ea, #c026d3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            color: #fff;
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        .chat-avatar .online-dot {
+            position: absolute;
+            bottom: -1px;
+            right: -1px;
+            width: 12px;
+            height: 12px;
+            background: #22c55e;
+            border-radius: 50%;
+            border: 2px solid rgba(15, 8, 30, 0.95);
+        }
+
+        .chat-header-info { flex: 1; }
+        .chat-header-info h4 { font-size: 15px; font-weight: 700; color: #f1f5f9; }
+        .chat-header-info p { font-size: 12px; color: #4ade80; font-weight: 500; display: flex; align-items: center; gap: 4px; }
+
+        .chat-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: none;
+            color: #94a3b8;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .chat-close:hover { background: rgba(255,255,255,0.1); color: #fff; }
+
+        /* Chat Body */
+        .chat-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            max-height: 340px;
+            scroll-behavior: smooth;
+        }
+
+        .chat-body::-webkit-scrollbar { width: 4px; }
+        .chat-body::-webkit-scrollbar-thumb { background: rgba(147,51,234,0.3); border-radius: 2px; }
+
+        /* Messages */
+        .chat-msg {
+            display: flex;
+            gap: 8px;
+            animation: msgAppear 0.3s ease-out;
+        }
+
+        @keyframes msgAppear {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .chat-msg.bot { align-self: flex-start; }
+        .chat-msg.user { align-self: flex-end; flex-direction: row-reverse; }
+
+        .msg-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #7c3aed, #c026d3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            color: #fff;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .msg-bubble {
+            max-width: 260px;
+            padding: 12px 16px;
+            border-radius: 16px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .chat-msg.bot .msg-bubble {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            color: #e2e8f0;
+            border-bottom-left-radius: 4px;
+        }
+
+        .chat-msg.user .msg-bubble {
+            background: linear-gradient(135deg, rgba(147,51,234,0.3), rgba(192,38,211,0.25));
+            border: 1px solid rgba(147,51,234,0.2);
+            color: #f1f5f9;
+            border-bottom-right-radius: 4px;
+        }
+
+        .msg-time {
+            font-size: 10px;
+            color: #475569;
+            margin-top: 4px;
+        }
+
+        .chat-msg.user .msg-time { text-align: right; }
+
+        /* Typing indicator */
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 8px 0;
+        }
+
+        .typing-indicator span {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #94a3b8;
+            animation: typingDot 1.4s ease-in-out infinite;
+        }
+
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes typingDot {
+            0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+            30% { transform: translateY(-6px); opacity: 1; }
+        }
+
+        /* Quick Actions */
+        .chat-quick {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 4px;
+        }
+
+        .quick-btn {
+            padding: 6px 12px;
+            border-radius: 20px;
+            background: rgba(147, 51, 234, 0.1);
+            border: 1px solid rgba(147, 51, 234, 0.25);
+            color: #c084fc;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+            white-space: nowrap;
+        }
+
+        .quick-btn:hover {
+            background: rgba(147, 51, 234, 0.2);
+            border-color: rgba(147, 51, 234, 0.4);
+            color: #e9d5ff;
+        }
+
+        /* Chat Footer */
+        .chat-footer {
+            padding: 14px 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .chat-input {
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #fff;
+            font-size: 13px;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .chat-input::placeholder { color: #475569; }
+        .chat-input:focus { border-color: rgba(147,51,234,0.4); box-shadow: 0 0 12px rgba(147,51,234,0.1); }
+
+        .chat-send {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #7c3aed, #c026d3);
+            border: none;
+            color: #fff;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            flex-shrink: 0;
+        }
+
+        .chat-send:hover { box-shadow: 0 0 15px rgba(147,51,234,0.4); transform: scale(1.05); }
+
+        .chat-tg-link {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 14px;
+            margin: 0 16px 12px;
+            background: rgba(0, 136, 204, 0.1);
+            border: 1px solid rgba(0, 136, 204, 0.2);
+            border-radius: 10px;
+            color: #38bdf8;
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+
+        .chat-tg-link:hover { background: rgba(0,136,204,0.15); border-color: rgba(0,136,204,0.35); }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 1024px) {
+            .stats-grid { grid-template-columns: repeat(2,1fr); }
+            .features-grid { grid-template-columns: 1fr; }
+            .news-grid { grid-template-columns: repeat(2,1fr); }
+            .steps-grid { grid-template-columns: 1fr; gap: 24px; }
+            .steps-line { display: none; }
+        }
+
+        @media (max-width: 768px) {
+            .nav-links, .nav .btn { display: none; }
+            .burger { display: flex; }
+            .hero { padding: 60px 20px 40px; }
+            .hero-status { flex-direction: column; text-align: center; padding: 20px; }
+            .status-text { text-align: center; }
+            .stats-grid { gap: 12px; }
+            .stat-card { padding: 24px 16px; }
+            .stat-value { font-size: 24px; }
+            .news-grid { grid-template-columns: 1fr; }
+            .cta-box { padding: 40px 24px; }
+            .footer-inner { flex-direction: column; text-align: center; }
+            .footer-left { flex-direction: column; }
+            .section { padding: 60px 16px; }
+
+            .chat-window {
+                width: calc(100vw - 24px);
+                right: 12px;
+                bottom: 88px;
+                max-height: 480px;
+            }
+
+            .chat-fab { right: 16px; bottom: 20px; }
+            .back-to-top { bottom: 20px; right: 80px; }
+        }
+
+        @media (max-width: 480px) {
+            .hero h1 { font-size: 28px; letter-spacing: -0.5px; }
+            .hero-buttons .btn { width: 100%; justify-content: center; }
+            .cta-buttons .btn { width: 100%; justify-content: center; }
+            .trust-row { gap: 16px; }
+            .partners-row { gap: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Loader -->
+    <div class="page-loader" id="pageLoader">
+        <div class="loader-ring"></div>
+        <div class="loader-text">Loading</div>
+    </div>
+
+    <div class="bg-orbs"><div class="orb orb-1"></div><div class="orb orb-2"></div><div class="orb orb-3"></div></div>
+    <canvas class="stars-canvas" id="starsCanvas"></canvas>
+    <div class="cursor-glow" id="cursorGlow"></div>
+
+    <!-- ===== TICKER ===== -->
+    <div class="ticker" id="ticker">
+        <div class="ticker-track" id="tickerTrack"></div>
+    </div>
+
+    <!-- ===== HEADER ===== -->
+    <header class="header" id="header">
+        <div class="header-inner">
+            <a class="logo" href="#">
+                <div class="logo-icon"><i class="fa-solid fa-vault"></i></div>
+                <span class="logo-name">CryptoVault</span>
+            </a>
+            <nav class="nav">
+                <ul class="nav-links">
+                    <li><a href="#about" class="active">About</a></li>
+                    <li><a href="#benefits">Benefits</a></li>
+                    <li><a href="#exchange">Exchange</a></li>
+                    <li><a href="#news">News</a></li>
+                    <li><a href="#faq">FAQ</a></li>
+                    <li><a href="#contacts">Contacts</a></li>
+                </ul>
+                <!-- ============================================= -->
+                <!--  ССЫЛКА: Кнопка "Support" в хедере            -->
+                <!--  Сейчас открывает чат. Можно заменить на URL   -->
+                <!-- ============================================= -->
+                <button class="btn btn-primary" onclick="toggleChat()"><i class="fa-solid fa-headset"></i> Support</button>
+            </nav>
+            <button class="burger" id="burger"><span></span><span></span><span></span></button>
+        </div>
+    </header>
+
+    <div class="mobile-menu" id="mobileMenu">
+        <a href="#about" onclick="closeMobile()">About</a>
+        <a href="#benefits" onclick="closeMobile()">Benefits</a>
+        <a href="#exchange" onclick="closeMobile()">Exchange</a>
+        <a href="#news" onclick="closeMobile()">News</a>
+        <a href="#faq" onclick="closeMobile()">FAQ</a>
+        <a href="#contacts" onclick="closeMobile()">Contacts</a>
+        <button class="btn btn-primary btn-lg" onclick="closeMobile(); toggleChat();"><i class="fa-solid fa-headset"></i> Support</button>
+    </div>
+
+    <!-- ===== HERO ===== -->
+    <section class="hero" id="about">
+        <div class="hero-particles" id="heroParticles"></div>
+        <div class="hero-badge"><span class="pulse-dot"></span> Online — Miners are working</div>
+        <h1>Exchange <span class="gradient-text">USDT / Solana</span><br>directly from Miners</h1>
+        <p class="hero-subtitle">Reliable peer-to-peer exchange with direct miner rate. No intermediaries, no extra fees. 5+ years of impeccable reputation.</p>
+
+        <div class="hero-status">
+            <div class="status-icon-wrap"><i class="fa-solid fa-wallet"></i></div>
+            <div class="status-text">
+                <div class="status-label">Available for exchange</div>
+                <div class="status-value" id="availableAmount">9,256 USDT</div>
+            </div>
+        </div>
+
+        <div class="hero-warning">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>For amounts exceeding <strong>$15,000 USD</strong>, contact support via Telegram for a personal rate.</span>
+        </div>
+
+        <div class="hero-buttons">
+            <a href="#exchange" class="btn btn-primary btn-lg"><i class="fa-solid fa-arrow-right-arrow-left"></i> Start Exchange</a>
+            <a href="#benefits" class="btn btn-outline btn-lg"><i class="fa-solid fa-circle-info"></i> Learn More</a>
+        </div>
+
+        <div class="trust-row">
+            <div class="trust-badge"><i class="fa-solid fa-shield-halved"></i> AML Verified</div>
+            <div class="trust-badge"><i class="fa-solid fa-lock"></i> Encrypted</div>
+            <div class="trust-badge"><i class="fa-solid fa-clock"></i> 24/7 Available</div>
+            <div class="trust-badge"><i class="fa-solid fa-check-double"></i> Instant</div>
+        </div>
+    </section>
+
+    <!-- ===== STATS ===== -->
+    <section class="section reveal" id="stats">
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-handshake"></i></div><div class="stat-value"><span class="counter" data-target="1500">0</span>+</div><div class="stat-label">Trusted Partners</div></div>
+            <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-chart-line"></i></div><div class="stat-value">$<span class="counter" data-target="15">0</span>M+</div><div class="stat-label">Exchange Volume</div></div>
+            <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-bolt"></i></div><div class="stat-value">&lt;<span class="counter" data-target="5">0</span> min</div><div class="stat-label">Average Time</div></div>
+            <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-award"></i></div><div class="stat-value"><span class="counter" data-target="99.9" data-decimals="1">0</span>%</div><div class="stat-label">Reliability</div></div>
+        </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <!-- ===== FEATURES ===== -->
+    <section class="section reveal" id="benefits">
+        <div class="section-header">
+            <div class="section-tag"><i class="fa-solid fa-star"></i> Why Choose Us</div>
+            <h2 class="section-title">Built for Privacy & Speed</h2>
+            <p class="section-subtitle">The most secure way to exchange crypto directly from verified miners.</p>
+        </div>
+        <div class="features-grid">
+            <div class="feature-card"><div class="feature-icon icon-purple"><i class="fa-solid fa-user-secret"></i></div><h3>Complete Anonymity</h3><p>No KYC, no identity documents. Your privacy is our top priority.</p><div class="feature-badge"><i class="fa-solid fa-check"></i> No KYC</div></div>
+            <div class="feature-card"><div class="feature-icon icon-blue"><i class="fa-solid fa-scale-balanced"></i></div><h3>Direct Miner Rate</h3><p>Best rate by trading directly with miners. No middlemen, no inflated spreads.</p><div class="feature-badge"><i class="fa-solid fa-check"></i> 0% Hidden Fees</div></div>
+            <div class="feature-card"><div class="feature-icon icon-green"><i class="fa-solid fa-broom"></i></div><h3>AML Clean Funds</h3><p>All coins from mining operations. Freshly minted, verified clean.</p><div class="feature-badge"><i class="fa-solid fa-check"></i> 100% Clean</div></div>
+            <div class="feature-card"><div class="feature-icon icon-orange"><i class="fa-solid fa-water"></i></div><h3>High Liquidity</h3><p>Large reserves for instant exchange. Orders from $100 to $500K+.</p><div class="feature-badge"><i class="fa-solid fa-check"></i> Up to $500K+</div></div>
+        </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <!-- ===== HOW IT WORKS ===== -->
+    <section class="section reveal">
+        <div class="section-header">
+            <div class="section-tag"><i class="fa-solid fa-route"></i> How It Works</div>
+            <h2 class="section-title">Three Simple Steps</h2>
+            <p class="section-subtitle">Start exchanging in minutes.</p>
+        </div>
+        <div class="steps-grid">
+            <div class="steps-line"></div>
+            <div class="step-card"><div class="step-num">1</div><h3>Contact Us</h3><p>Reach out via Telegram with the amount and direction of exchange.</p></div>
+            <div class="step-card"><div class="step-num">2</div><h3>Get Your Rate</h3><p>Fixed rate and wallet address. No hidden fees or surprises.</p></div>
+            <div class="step-card"><div class="step-num">3</div><h3>Receive Funds</h3><p>Send crypto and receive within minutes. Guaranteed.</p></div>
+        </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <!-- ===== EXCHANGE ===== -->
+    <section class="section exchange-section reveal" id="exchange">
+        <div class="section-header">
+            <div class="section-tag"><i class="fa-solid fa-arrow-right-arrow-left"></i> Quick Exchange</div>
+            <h2 class="section-title">Exchange Calculator</h2>
+            <p class="section-subtitle">Real-time rates from CoinGecko.</p>
+        </div>
+        <div class="exchange-widget">
+            <h3><i class="fa-solid fa-calculator" style="color: #c084fc; margin-right: 6px;"></i> Calculate Exchange</h3>
+            <div>
+                <div class="exchange-label"><span>You Send</span><span class="rate-live"><span class="dot-live"></span> Live</span></div>
+                <div class="exchange-field">
+                    <input type="number" id="sendAmount" placeholder="0.00" value="1000">
+                    <div class="exchange-currency-tag"><i class="fa-solid fa-dollar-sign" style="color: #26a17b;"></i> USDT</div>
+                </div>
+            </div>
+            <div class="swap-row"><button class="swap-btn" id="swapBtn"><i class="fa-solid fa-arrow-down-up-across-line"></i></button></div>
+            <div>
+                <div class="exchange-label"><span>You Receive</span><span>CoinGecko</span></div>
+                <div class="exchange-field">
+                    <input type="number" id="receiveAmount" placeholder="0.00" readonly>
+                    <div class="exchange-currency-tag"><i class="fa-solid fa-sun" style="color: #9945ff;"></i> SOL</div>
+                </div>
+            </div>
+            <div class="rate-row"><span>Exchange Rate</span><span id="rateDisplay">Loading...</span></div>
+            <div class="rate-row"><span>Network Fee</span><span class="green">Included</span></div>
+            <div class="rate-row"><span>Last Updated</span><span id="rateTimestamp">—</span></div>
+
+            <!-- ============================================= -->
+            <!--  ССЫЛКА: Кнопка "Proceed" — ведёт в Telegram  -->
+            <!--  ЗАМЕНИ "ВСТАВЬ_ССЫЛКУ_ТЕЛЕГРАМ_ДЛЯ_ОБМЕНА"  -->
+            <!-- ============================================= -->
+            <a href="https://t.me/ВСТАВЬ_ССЫЛКУ_ТЕЛЕГРАМ_ДЛЯ_ОБМЕНА" target="_blank" class="btn btn-primary btn-lg" style="width: 100%; justify-content: center; margin-top: 16px;">
+                <i class="fa-solid fa-paper-plane"></i> Proceed to Exchange
+            </a>
+        </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <!-- ===== NEWS ===== -->
+    <section class="section reveal" id="news">
+        <div class="section-header">
+            <div class="section-tag"><i class="fa-solid fa-newspaper"></i> Latest Updates</div>
+            <h2 class="section-title">Crypto News & Insights</h2>
+            <p class="section-subtitle">Stay informed with market trends.</p>
+        </div>
+        <div class="news-tabs">
+            <button class="news-tab active" data-filter="all">All</button>
+            <button class="news-tab" data-filter="market">Market</button>
+            <button class="news-tab" data-filter="mining">Mining</button>
+            <button class="news-tab" data-filter="defi">DeFi</button>
+        </div>
+        <div class="news-grid" id="newsGrid">
+            <!-- ============================================= -->
+            <!--  ССЫЛКИ: Новости — каждая карточка кликабельна -->
+            <!--  ЗАМЕНИ href="ВСТАВЬ_ССЫЛКУ_НОВОСТЬ_1" и т.д. -->
+            <!-- ============================================= -->
+            <a class="news-card" data-category="market" href="ВСТАВЬ_ССЫЛКУ_НОВОСТЬ_1" target="_blank">
+                <div class="news-img bg-market"><i class="fa-brands fa-bitcoin"></i></div>
+                <div class="news-body"><span class="news-tag tag-market">Market</span><h3>Bitcoin Surpasses $104K as Institutional Demand Surges</h3><div class="news-meta"><span><i class="fa-regular fa-calendar"></i> Jan 20, 2025</span><span><i class="fa-regular fa-clock"></i> 3 min</span></div></div>
+            </a>
+            <a class="news-card" data-category="mining" href="ВСТАВЬ_ССЫЛКУ_НОВОСТЬ_2" target="_blank">
+                <div class="news-img bg-mining"><i class="fa-solid fa-microchip"></i></div>
+                <div class="news-body"><span class="news-tag tag-mining">Mining</span><h3>New ASIC Generation Reduces Energy Consumption by 40%</h3><div class="news-meta"><span><i class="fa-regular fa-calendar"></i> Jan 18, 2025</span><span><i class="fa-regular fa-clock"></i> 5 min</span></div></div>
+            </a>
+            <a class="news-card" data-category="defi" href="ВСТАВЬ_ССЫЛКУ_НОВОСТЬ_3" target="_blank">
+                <div class="news-img bg-defi"><i class="fa-solid fa-coins"></i></div>
+                <div class="news-body"><span class="news-tag tag-defi">DeFi</span><h3>Solana DeFi TVL Hits All-Time High of $12 Billion</h3><div class="news-meta"><span><i class="fa-regular fa-calendar"></i> Jan 15, 2025</span><span><i class="fa-regular fa-clock"></i> 4 min</span></div></div>
+            </a>
+        </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <!-- ===== FAQ ===== -->
+    <section class="section reveal" id="faq">
+        <div class="section-header">
+            <div class="section-tag"><i class="fa-solid fa-circle-question"></i> FAQ</div>
+            <h2 class="section-title">Frequently Asked Questions</h2>
+            <p class="section-subtitle">Everything you need to know.</p>
+        </div>
+        <div class="faq-list">
+            <div class="faq-item active"><div class="faq-q"><h3>How fast is the exchange?</h3><div class="faq-toggle-icon"><i class="fa-solid fa-plus"></i></div></div><div class="faq-a" style="max-height:200px;"><div class="faq-a-inner">Most exchanges complete within 2–5 minutes. For amounts over $50K — up to 15 minutes.</div></div></div>
+            <div class="faq-item"><div class="faq-q"><h3>Is KYC required?</h3><div class="faq-toggle-icon"><i class="fa-solid fa-plus"></i></div></div><div class="faq-a"><div class="faq-a-inner">No KYC verification required. No ID, no selfie, no registration.</div></div></div>
+            <div class="faq-item"><div class="faq-q"><h3>Minimum and maximum amounts?</h3><div class="faq-toggle-icon"><i class="fa-solid fa-plus"></i></div></div><div class="faq-a"><div class="faq-a-inner">Min: $100 USDT. No hard max — we do $100K–$500K+ regularly. Over $15K? Contact us for personal rate.</div></div></div>
+            <div class="faq-item"><div class="faq-q"><h3>Are funds AML-clean?</h3><div class="faq-toggle-icon"><i class="fa-solid fa-plus"></i></div></div><div class="faq-a"><div class="faq-a-inner">Yes. All crypto directly from mining — freshly minted, zero transaction history, passes any AML check.</div></div></div>
+            <div class="faq-item"><div class="faq-q"><h3>Supported cryptocurrencies?</h3><div class="faq-toggle-icon"><i class="fa-solid fa-plus"></i></div></div><div class="faq-a"><div class="faq-a-inner">USDT (TRC-20, ERC-20), SOL, BTC, ETH, TON. Contact us for specific pairs.</div></div></div>
+            <div class="faq-item"><div class="faq-q"><h3>What guarantees?</h3><div class="faq-toggle-icon"><i class="fa-solid fa-plus"></i></div></div><div class="faq-a"><div class="faq-a-inner">5+ years history, 1,500+ verified partners, public reviews on Telegram. Escrow available for first large exchanges.</div></div></div>
+        </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <!-- ===== CTA ===== -->
+    <section class="cta-section reveal" id="contacts">
+        <div class="cta-box">
+            <h2>Ready to <span class="gradient-text">Exchange</span>?</h2>
+            <p>Join thousands of satisfied clients. Secure, private, best rate.</p>
+            <div class="cta-buttons">
+                <!-- ============================================= -->
+                <!--  ССЫЛКА: Главная кнопка Telegram              -->
+                <!--  ЗАМЕНИ "ВСТАВЬ_ССЫЛКУ_ТЕЛЕГРАМ_ОСНОВНОЙ"     -->
+                <!-- ============================================= -->
+                <a href="https://t.me/ВСТАВЬ_ССЫЛКУ_ТЕЛЕГРАМ_ОСНОВНОЙ" target="_blank" class="btn btn-primary btn-lg"><i class="fa-brands fa-telegram"></i> Start in Telegram</a>
+
+                <!-- ============================================= -->
+                <!--  ССЫЛКА: Email                                -->
+                <!--  ЗАМЕНИ "ВСТАВЬ_EMAIL"                        -->
+                <!-- ============================================= -->
+                <a href="mailto:ВСТАВЬ_EMAIL@example.com" class="btn btn-outline btn-lg"><i class="fa-solid fa-envelope"></i> Email Us</a>
+            </div>
+        </div>
+
+        <div class="partners-section">
+            <p class="partners-label">Trusted By</p>
+            <div class="partners-row">
+                <!-- ============================================= -->
+                <!--  ССЫЛКИ: Партнёры / Telegram-каналы           -->
+                <!--  ЗАМЕНИ каждый href="ВСТАВЬ_ССЫЛКУ_..."       -->
+                <!-- ============================================= -->
+                <a href="https://t.me/ВСТАВЬ_ССЫЛКУ_ПАРТНЕР_1" target="_blank" class="partner-logo"><i class="fa-brands fa-telegram"></i> CryptoChat</a>
+                <a href="https://t.me/ВСТАВЬ_ССЫЛКУ_ПАРТНЕР_2" target="_blank" class="partner-logo"><i class="fa-brands fa-telegram"></i> MinerPool</a>
+                <a href="https://t.me/ВСТАВЬ_ССЫЛКУ_ПАРТНЕР_3" target="_blank" class="partner-logo"><i class="fa-brands fa-telegram"></i> P2P Exchange</a>
+                <a href="https://t.me/ВСТАВЬ_ССЫЛКУ_ПАРТНЕР_4" target="_blank" class="partner-logo"><i class="fa-brands fa-telegram"></i> BlockTrade</a>
+                <a href="https://t.me/ВСТАВЬ_ССЫЛКУ_ПАРТНЕР_5" target="_blank" class="partner-logo"><i class="fa-brands fa-telegram"></i> DeFi Hub</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== FOOTER ===== -->
+    <footer class="footer">
+        <div class="footer-inner">
+            <div class="footer-left">
+                <a class="logo" href="#" style="gap:8px;">
+                    <div class="logo-icon" style="width:30px;height:30px;font-size:12px;border-radius:8px;"><i class="fa-solid fa-vault"></i></div>
+                    <span class="logo-name" style="font-size:16px;">CryptoVault</span>
+                </a>
+                <span class="footer-copy">© 2025 CryptoVault. All rights reserved.</span>
+            </div>
+            <div class="footer-links">
+                <!-- ============================================= -->
+                <!--  ССЫЛКИ: Страницы политик                     -->
+                <!--  ЗАМЕНИ на реальные URL если есть              -->
+                <!-- ============================================= -->
+                <a href="ВСТАВЬ_ССЫЛКУ_PRIVACY">Privacy Policy</a>
+                <a href="ВСТАВЬ_ССЫЛКУ_TERMS">Terms</a>
+                <a href="ВСТАВЬ_ССЫЛКУ_AML">AML Policy</a>
+            </div>
+            <div class="footer-socials">
+                <!-- ============================================= -->
+                <!--  ССЫЛКИ: Соцсети                              -->
+                <!--  ЗАМЕНИ каждый href="ВСТАВЬ_ССЫЛКУ_..."       -->
+                <!-- ============================================= -->
+                <a href="https://t.me/ВСТАВЬ_ССЫЛКУ_ТЕЛЕГРАМ" target="_blank" class="social-link" title="Telegram"><i class="fa-brands fa-telegram"></i></a>
+                <a href="https://x.com/ВСТАВЬ_ССЫЛКУ_TWITTER" target="_blank" class="social-link" title="Twitter"><i class="fa-brands fa-x-twitter"></i></a>
+                <a href="https://discord.gg/ВСТАВЬ_ССЫЛКУ_DISCORD" target="_blank" class="social-link" title="Discord"><i class="fa-brands fa-discord"></i></a>
+                <a href="https://github.com/ВСТАВЬ_ССЫЛКУ_GITHUB" target="_blank" class="social-link" title="GitHub"><i class="fa-brands fa-github"></i></a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ===== BACK TO TOP ===== -->
+    <button class="back-to-top" id="backToTop"><i class="fa-solid fa-arrow-up"></i></button>
+
+    <!-- ================================================= -->
+    <!--  SUPPORT CHAT WIDGET                               -->
+    <!-- ================================================= -->
+    <button class="chat-fab" id="chatFab" onclick="toggleChat()">
+        <span class="fab-icon"><i class="fa-solid fa-comments"></i></span>
+        <span class="chat-badge" id="chatBadge">1</span>
+    </button>
+
+    <div class="chat-window" id="chatWindow">
+        <div class="chat-header">
+            <div class="chat-avatar">
+                <i class="fa-solid fa-robot"></i>
+                <span class="online-dot"></span>
+            </div>
+            <div class="chat-header-info">
+                <h4>CryptoVault Support</h4>
+                <p><span class="pulse-dot" style="width:6px;height:6px;"></span> Online — reply in &lt;1 min</p>
+            </div>
+            <button class="chat-close" onclick="toggleChat()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div class="chat-body" id="chatBody">
+            <!-- Messages will be injected by JS -->
+        </div>
+
+        <!-- ============================================= -->
+        <!--  ССЫЛКА: Кнопка Telegram внутри чата           -->
+        <!--  ЗАМЕНИ "ВСТАВЬ_ССЫЛКУ_ТЕЛЕГРАМ_ПОДДЕРЖКИ"    -->
+        <!-- ============================================= -->
+        <a href="https://t.me/ВСТАВЬ_ССЫЛКУ_ТЕЛЕГРАМ_ПОДДЕРЖКИ" target="_blank" class="chat-tg-link">
+            <i class="fa-brands fa-telegram"></i> Continue in Telegram for live support
+        </a>
+
+        <div class="chat-footer">
+            <input class="chat-input" id="chatInput" type="text" placeholder="Type your message..." autocomplete="off">
+            <button class="chat-send" id="chatSend"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+    </div>
+
+    <script>
+    // ===============================================
+    //  CRYPTO PRICES — CoinGecko API
+    // ===============================================
+    const COINS = [
+        { id: 'bitcoin', symbol: 'BTC', icon: 'fa-brands fa-bitcoin', color: '#f7931a' },
+        { id: 'ethereum', symbol: 'ETH', icon: 'fa-brands fa-ethereum', color: '#627eea' },
+        { id: 'solana', symbol: 'SOL', icon: 'fa-solid fa-sun', color: '#9945ff' },
+        { id: 'tether', symbol: 'USDT', icon: 'fa-solid fa-dollar-sign', color: '#26a17b' },
+        { id: 'the-open-network', symbol: 'TON', icon: 'fa-solid fa-paper-plane', color: '#0098ea' },
+        { id: 'dogecoin', symbol: 'DOGE', icon: 'fa-solid fa-dog', color: '#c2a633' },
+        { id: 'chainlink', symbol: 'LINK', icon: 'fa-solid fa-link', color: '#2a5ada' },
+        { id: 'polkadot', symbol: 'DOT', icon: 'fa-solid fa-circle-dot', color: '#e6007a' },
+        { id: 'cardano', symbol: 'ADA', icon: 'fa-solid fa-diamond', color: '#0033ad' },
+        { id: 'ripple', symbol: 'XRP', icon: 'fa-solid fa-water', color: '#00aae4' },
+    ];
+
+    let solPrice = 172;
+
+    function buildTickerPlaceholder() {
+        const track = document.getElementById('tickerTrack');
+        let html = '';
+        for (let d = 0; d < 2; d++) {
+            COINS.forEach(c => {
+                html += `<div class="ticker-item"><i class="${c.icon}" style="color:${c.color};font-size:18px;"></i><span class="name">${c.symbol}</span><span class="price" data-price="${c.id}"><span class="loading-shimmer"></span></span><span class="change" data-change="${c.id}"><span class="loading-shimmer"></span></span></div>`;
+            });
+        }
+        track.innerHTML = html;
+    }
+
+    async function fetchPrices() {
+        try {
+            const ids = COINS.map(c => c.id).join(',');
+            const resp = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
+            if (!resp.ok) throw new Error();
+            const data = await resp.json();
+            if (data.solana?.usd) solPrice = data.solana.usd;
+            updateTicker(data);
+            updateExchangeRate();
+        } catch { useFallback(); }
+    }
+
+    function useFallback() {
+        const fb = { bitcoin:{usd:104285,usd_24h_change:2.34},ethereum:{usd:2547.8,usd_24h_change:1.87},solana:{usd:172.45,usd_24h_change:5.12},tether:{usd:1,usd_24h_change:0.01},'the-open-network':{usd:3.28,usd_24h_change:-0.45},dogecoin:{usd:0.2415,usd_24h_change:3.67},chainlink:{usd:18.92,usd_24h_change:-1.23},polkadot:{usd:5.47,usd_24h_change:0.98},cardano:{usd:0.78,usd_24h_change:1.45},ripple:{usd:0.62,usd_24h_change:-0.32}};
+        solPrice = fb.solana.usd;
+        updateTicker(fb);
+        updateExchangeRate();
+    }
+
+    function fmtP(p) { return p >= 1000 ? '$' + p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : p >= 1 ? '$' + p.toFixed(2) : p >= 0.01 ? '$' + p.toFixed(4) : '$' + p.toFixed(6); }
+
+    function updateTicker(data) {
+        COINS.forEach(c => {
+            const d = data[c.id]; if (!d) return;
+            const up = (d.usd_24h_change||0) >= 0;
+            document.querySelectorAll(`[data-price="${c.id}"]`).forEach(el => el.textContent = fmtP(d.usd));
+            document.querySelectorAll(`[data-change="${c.id}"]`).forEach(el => { el.className = 'change ' + (up?'up':'down'); el.innerHTML = `<i class="fa-solid fa-caret-${up?'up':'down'}"></i> ${Math.abs(d.usd_24h_change||0).toFixed(2)}%`; });
+        });
+    }
+
+    // ===== EXCHANGE =====
+    const sendInput = document.getElementById('sendAmount');
+    const receiveInput = document.getElementById('receiveAmount');
+
+    function updateExchangeRate() {
+        document.getElementById('rateDisplay').textContent = `1 USDT = ${(1/solPrice).toFixed(6)} SOL`;
+        document.getElementById('rateTimestamp').textContent = new Date().toLocaleTimeString();
+        calcExchange();
+    }
+
+    function calcExchange() { receiveInput.value = ((parseFloat(sendInput.value)||0) / solPrice).toFixed(4); }
+    sendInput.addEventListener('input', calcExchange);
+
+    // ===== STARS =====
+    const canvas = document.getElementById('starsCanvas'), ctx = canvas.getContext('2d');
+    let stars = [];
+    function resizeC() { canvas.width = innerWidth; canvas.height = innerHeight; }
+    function makeStars() { stars = []; for (let i = 0; i < Math.min((canvas.width*canvas.height)/10000,200); i++) stars.push({x:Math.random()*canvas.width,y:Math.random()*canvas.height,s:Math.random()*1.5+0.3,o:Math.random()*0.6+0.2,sp:Math.random()*0.5+0.1,ph:Math.random()*Math.PI*2}); }
+    function drawStars() { ctx.clearRect(0,0,canvas.width,canvas.height); const t=Date.now()*0.001; stars.forEach(s=>{const tw=Math.sin(t*s.sp+s.ph)*0.35+0.65;ctx.beginPath();ctx.arc(s.x,s.y,s.s,0,Math.PI*2);ctx.fillStyle=`rgba(200,170,255,${s.o*tw})`;ctx.fill();}); requestAnimationFrame(drawStars); }
+    resizeC(); makeStars(); drawStars();
+    addEventListener('resize', ()=>{resizeC();makeStars();});
+
+    // ===== CURSOR =====
+    document.addEventListener('mousemove', e => { document.getElementById('cursorGlow').style.left=e.clientX+'px'; document.getElementById('cursorGlow').style.top=e.clientY+'px'; });
+
+    // ===== PARTICLES =====
+    const hp = document.getElementById('heroParticles');
+    const pcols = ['#9333ea','#c026d3','#7c3aed','#3b82f6','#22c55e','#ec4899'];
+    for (let i=0;i<18;i++){const p=document.createElement('div');p.className='particle';const sz=Math.random()*3+2;p.style.cssText=`left:${Math.random()*100}%;bottom:-10px;width:${sz}px;height:${sz}px;background:${pcols[Math.floor(Math.random()*pcols.length)]};animation-delay:${Math.random()*10}s;animation-duration:${Math.random()*8+8}s;opacity:${Math.random()*0.4+0.2};`;hp.appendChild(p);}
+
+    // ===== SCROLL =====
+    const header = document.getElementById('header'), btt = document.getElementById('backToTop');
+    addEventListener('scroll', ()=>{header.classList.toggle('scrolled',scrollY>50);btt.classList.toggle('visible',scrollY>500);});
+    btt.addEventListener('click', ()=>scrollTo({top:0,behavior:'smooth'}));
+
+    // ===== MOBILE =====
+    const burger = document.getElementById('burger'), mm = document.getElementById('mobileMenu');
+    burger.addEventListener('click', ()=>{burger.classList.toggle('active');mm.classList.toggle('active');document.body.style.overflow=mm.classList.contains('active')?'hidden':'';});
+    function closeMobile(){burger.classList.remove('active');mm.classList.remove('active');document.body.style.overflow='';}
+
+    // ===== NAV =====
+    document.querySelectorAll('.nav-links a').forEach(l=>l.addEventListener('click',function(){document.querySelectorAll('.nav-links a').forEach(a=>a.classList.remove('active'));this.classList.add('active');}));
+
+    // ===== REVEAL =====
+    const ro = new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible');}),{threshold:0.08,rootMargin:'0px 0px -40px 0px'});
+    document.querySelectorAll('.reveal').forEach(el=>ro.observe(el));
+
+    // ===== COUNTERS =====
+    let ca=false;
+    new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!ca){ca=true;document.querySelectorAll('.counter').forEach(c=>{const tgt=parseFloat(c.dataset.target),dec=parseInt(c.dataset.decimals)||0,st=performance.now();(function u(now){const p=Math.min((now-st)/2200,1);c.textContent=(((1-Math.pow(1-p,3))*tgt).toFixed(dec)).replace(/\B(?=(\d{3})+(?!\d))/g,',');if(p<1)requestAnimationFrame(u);})(st);});}}),{threshold:0.5}).observe(document.getElementById('stats'));
+
+    // ===== FAQ =====
+    document.querySelectorAll('.faq-item').forEach(item=>{item.querySelector('.faq-q').addEventListener('click',()=>{const a=item.classList.contains('active');document.querySelectorAll('.faq-item').forEach(i=>{i.classList.remove('active');i.querySelector('.faq-a').style.maxHeight='0';});if(!a){item.classList.add('active');const inner=item.querySelector('.faq-a-inner');item.querySelector('.faq-a').style.maxHeight=inner.scrollHeight+24+'px';}});});
+
+    // ===== NEWS TABS =====
+    document.querySelectorAll('.news-tab').forEach(tab=>{tab.addEventListener('click',()=>{document.querySelectorAll('.news-tab').forEach(t=>t.classList.remove('active'));tab.classList.add('active');const f=tab.dataset.filter;document.querySelectorAll('.news-card').forEach(c=>{const show=f==='all'||c.dataset.category===f;c.style.display=show?'':'none';if(show)c.style.animation='fadeInUp 0.5s ease-out forwards';});});});
+
+    // ===== AVAILABLE AMOUNT =====
+    setInterval(()=>{document.getElementById('availableAmount').textContent=(9256+Math.floor(Math.random()*300-150)).toLocaleString()+' USDT';},4000);
+
+    // ===== SMOOTH SCROLL =====
+    document.querySelectorAll('a[href^="#"]').forEach(a=>{a.addEventListener('click',function(e){const id=this.getAttribute('href');if(id==='#')return;e.preventDefault();const t=document.querySelector(id);if(t)scrollTo({top:t.getBoundingClientRect().top+pageYOffset-header.offsetHeight-20,behavior:'smooth'});});});
+
+    // ===============================================
+    //  SUPPORT CHAT WIDGET
+    // ===============================================
+    const chatFab = document.getElementById('chatFab');
+    const chatWindow = document.getElementById('chatWindow');
+    const chatBody = document.getElementById('chatBody');
+    const chatInput = document.getElementById('chatInput');
+    const chatSend = document.getElementById('chatSend');
+    const chatBadge = document.getElementById('chatBadge');
+    let chatOpen = false;
+
+    // ============================================= //
+    //  НАСТРОЙКА: Автоответы бота                    //
+    //  Измени текст ответов как нужно                //
+    // ============================================= //
+    const botResponses = {
+        'exchange rate': 'Our rates are pulled live from CoinGecko and updated every 60 seconds. You always get the current market rate with 0% hidden fees! 📊',
+        'rate': 'Our rates are pulled live from CoinGecko and updated every 60 seconds. You always get the current market rate with 0% hidden fees! 📊',
+        'курс': 'Наши курсы обновляются каждые 60 секунд с CoinGecko. Вы всегда получаете актуальный рыночный курс без скрытых комиссий! 📊',
+        'how long': 'Most exchanges are completed within 2–5 minutes! For amounts over $50K it may take up to 15 minutes. ⚡',
+        'время': 'Большинство обменов завершается за 2–5 минут! Для сумм свыше $50K — до 15 минут. ⚡',
+        'сколько': 'Большинство обменов завершается за 2–5 минут! Для сумм свыше $50K — до 15 минут. ⚡',
+        'kyc': 'No KYC required! We never ask for ID, selfie, or any personal documents. Your privacy is our priority. 🔒',
+        'верификац': 'Никакой KYC верификации! Мы не запрашиваем документы. Ваша приватность — наш приоритет. 🔒',
+        'minimum': 'Minimum exchange: $100 USDT. No maximum limit — we regularly handle $100K–$500K+ orders! 💰',
+        'минимум': 'Минимальная сумма обмена: $100 USDT. Максимума нет — мы регулярно обрабатываем заказы $100K–$500K+! 💰',
+        'максимум': 'Максимума нет — мы регулярно обрабатываем заказы от $100K до $500K+. Для сумм свыше $15K свяжитесь с нами для персональной ставки! 💰',
+        'aml': 'All our crypto comes directly from mining operations. Freshly minted, 100% AML-clean, passes any check on any platform. ✅',
+        'clean': 'All our crypto comes directly from mining operations. Freshly minted, 100% AML-clean, passes any check. ✅',
+        'чистые': 'Вся наша крипта напрямую из майнинга. Свежедобытые монеты, 100% AML-чистые, проходят проверку на любой площадке. ✅',
+        'safe': 'We have 5+ years of verified trading history, 1,500+ partners, and public reviews on our Telegram channel. 🛡️',
+        'безопасн': 'У нас 5+ лет проверенной торговой истории, 1500+ партнёров и публичные отзывы в нашем Telegram-канале. 🛡️',
+        'гарант': 'У нас 5+ лет проверенной торговой истории, 1500+ партнёров и публичные отзывы в нашем Telegram-канале. 🛡️',
+        'help': 'I can help you with: exchange rates, processing time, KYC policy, limits, and AML verification. Or click "Continue in Telegram" below for live human support! 🤝',
+        'помощь': 'Я могу помочь с: курсами обмена, временем обработки, политикой KYC, лимитами и AML верификацией. Или нажмите "Continue in Telegram" для связи с живым оператором! 🤝',
+        'привет': 'Привет! 👋 Добро пожаловать в CryptoVault! Чем могу помочь? Можете задать вопрос или перейти в Telegram для живого общения.',
+        'hello': 'Hello! 👋 Welcome to CryptoVault! How can I help you? Feel free to ask or switch to Telegram for live support.',
+        'hi': 'Hey there! 👋 Welcome to CryptoVault! How can I assist you today?',
+    };
+
+    const defaultResponse = "Thanks for your message! For the fastest response, please contact our live support team on Telegram — they're online 24/7! Click the Telegram link below 👇";
+
+    const quickQuestions = [
+        { text: '⚡ Exchange speed?', value: 'how long' },
+        { text: '💰 Min/Max amount?', value: 'minimum' },
+        { text: '🔒 KYC needed?', value: 'kyc' },
+        { text: '✅ AML clean?', value: 'aml' },
+    ];
+
+    function getTime() {
+        return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function addMessage(text, sender, showQuick = false) {
+        const div = document.createElement('div');
+        div.className = `chat-msg ${sender}`;
+
+        let html = '';
+        if (sender === 'bot') {
+            html += `<div class="msg-avatar"><i class="fa-solid fa-robot"></i></div>`;
+        }
+        html += `<div><div class="msg-bubble">${text}</div><div class="msg-time">${getTime()}</div>`;
+        if (showQuick) {
+            html += '<div class="chat-quick">';
+            quickQuestions.forEach(q => {
+                html += `<button class="quick-btn" onclick="sendQuick('${q.value}')">${q.text}</button>`;
+            });
+            html += '</div>';
+        }
+        html += '</div>';
+        if (sender === 'user') {
+            html += `<div class="msg-avatar" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);"><i class="fa-solid fa-user"></i></div>`;
+        }
+
+        div.innerHTML = html;
+        chatBody.appendChild(div);
+        chatBody.scrollTop = chatBody.scrollHeight;
+    }
+
+    function showTyping() {
+        const div = document.createElement('div');
+        div.className = 'chat-msg bot';
+        div.id = 'typingMsg';
+        div.innerHTML = `<div class="msg-avatar"><i class="fa-solid fa-robot"></i></div><div class="msg-bubble"><div class="typing-indicator"><span></span><span></span><span></span></div></div>`;
+        chatBody.appendChild(div);
+        chatBody.scrollTop = chatBody.scrollHeight;
+    }
+
+    function removeTyping() {
+        const t = document.getElementById('typingMsg');
+        if (t) t.remove();
+    }
+
+    function getBotResponse(text) {
+        const lower = text.toLowerCase();
+        for (const [key, response] of Object.entries(botResponses)) {
+            if (lower.includes(key)) return response;
+        }
+        return defaultResponse;
+    }
+
+    function sendMessage(text) {
+        if (!text.trim()) return;
+        addMessage(text, 'user');
+        chatInput.value = '';
+
+        // Bot typing delay
+        showTyping();
+        const delay = 800 + Math.random() * 1200;
+        setTimeout(() => {
+            removeTyping();
+            addMessage(getBotResponse(text), 'bot');
+        }, delay);
+    }
+
+    function sendQuick(value) {
+        const q = quickQuestions.find(q => q.value === value);
+        if (q) sendMessage(q.text.replace(/^[^\s]+\s/, '')); // Remove emoji prefix
+    }
+
+    function toggleChat() {
+        chatOpen = !chatOpen;
+        chatWindow.classList.toggle('open', chatOpen);
+        chatFab.classList.toggle('active', chatOpen);
+
+        const icon = chatFab.querySelector('.fab-icon');
+        icon.innerHTML = chatOpen ? '<i class="fa-solid fa-xmark"></i>' : '<i class="fa-solid fa-comments"></i>';
+
+        if (chatOpen) {
+            chatBadge.classList.add('hidden');
+            chatInput.focus();
+
+            // First open — show welcome
+            if (chatBody.children.length === 0) {
+                setTimeout(() => {
+                    addMessage("Hey! 👋 Welcome to <strong>CryptoVault</strong> support. I'm your assistant bot. How can I help you today?", 'bot', true);
+                }, 400);
+            }
+        }
+    }
+
+    chatSend.addEventListener('click', () => sendMessage(chatInput.value));
+    chatInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(chatInput.value); });
+
+    // Auto-open hint after 8 seconds
+    setTimeout(() => {
+        if (!chatOpen) chatBadge.classList.remove('hidden');
+    }, 8000);
+
+    // ===== INIT =====
+    addEventListener('load', () => setTimeout(() => document.getElementById('pageLoader').classList.add('hidden'), 500));
+    buildTickerPlaceholder();
+    fetchPrices();
+    setInterval(fetchPrices, 60000);
+    </script>
+</body>
+</html>
